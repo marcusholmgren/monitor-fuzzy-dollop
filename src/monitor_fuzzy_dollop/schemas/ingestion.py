@@ -1,9 +1,12 @@
 import json
+from datetime import datetime, timezone
 from typing import Annotated, Any
 from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field, RootModel, field_validator
 from monitor_fuzzy_dollop.core.config import settings
 from monitor_fuzzy_dollop.domain.commands import IngestReadingsBatchCommand, ReadingItem
+
+_UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 class ReadingItemSchema(BaseModel):
@@ -15,6 +18,15 @@ class ReadingItemSchema(BaseModel):
     recorded_at: AwareDatetime
     metric_value: float = Field(allow_inf_nan=False)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("recorded_at")
+    @classmethod
+    def _recorded_at_in_uuid7_range(cls, value: datetime) -> datetime:
+        # The reading id is a UUIDv7 built from recorded_at, which cannot
+        # represent times before the Unix epoch.
+        if value < _UNIX_EPOCH:
+            raise ValueError("recorded_at must not be before 1970-01-01T00:00:00Z")
+        return value
 
     @field_validator("metadata")
     @classmethod
