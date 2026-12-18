@@ -25,10 +25,21 @@ class GetReadingsHandler:
         where_clauses: list[str] = []
         params: dict[str, Any] = {}
 
+        # Within one sensor, recorded_at alone is a total order: the
+        # uq_sensor_reading_time constraint makes (sensor_id, recorded_at)
+        # unique. Keying the page on recorded_at only lets Postgres serve the
+        # query from that unique index with a backward scan, so no dedicated
+        # (sensor_id, recorded_at, id) index is needed (see ADR-001). Across
+        # sensors, readings can share a recorded_at and id breaks the tie.
+        single_sensor = query.sensor_id is not None
+
         if cursor_time is not None and cursor_id is not None:
-            where_clauses.append("(recorded_at, id) < (%(cursor_time)s, %(cursor_id)s)")
+            if single_sensor:
+                where_clauses.append("recorded_at < %(cursor_time)s")
+            else:
+                where_clauses.append("(recorded_at, id) < (%(cursor_time)s, %(cursor_id)s)")
+                params["cursor_id"] = cursor_id
             params["cursor_time"] = cursor_time
-            params["cursor_id"] = cursor_id
 
         if query.house_id is not None:
             where_clauses.append("house_id = %(house_id)s")
@@ -50,20 +61,26 @@ class GetReadingsHandler:
         if where_clauses:
             where_sql = "WHERE " + " AND ".join(where_clauses)
 
-        params["limit"] = query.limit
+        order_sql = "recorded_at DESC" if single_sensor else "recorded_at DESC, id DESC"
+
+        # Fetch one row beyond the page: if it exists there is a next page.
+        # This avoids handing out a cursor that leads to an empty page when the
+        # remaining rows exactly fill the last page.
+        params["fetch_limit"] = query.limit + 1
 
         sql = f"""
             SELECT id, house_id, sensor_id, recorded_at, metric_value, metadata, created_at
             FROM readings
             {where_sql}
-            ORDER BY recorded_at DESC, id DESC
-            LIMIT %(limit)s
+            ORDER BY {order_sql}
+            LIMIT %(fetch_limit)s
         """
 
         async with self.conn.cursor(row_factory=dict_row) as cur:
             await cur.execute(sql, params)
             rows = await cur.fetchall()
 
+        has_more = len(rows) > query.limit
         items = [
             ReadingReadModel(
                 id=row["id"],
@@ -74,11 +91,11 @@ class GetReadingsHandler:
                 metadata=row["metadata"] if row["metadata"] is not None else {},
                 created_at=row["created_at"],
             )
-            for row in rows
+            for row in rows[: query.limit]
         ]
 
         next_cursor = None
-        if len(items) == query.limit and items:
+        if has_more:
             last_item = items[-1]
             next_cursor = encode_cursor(last_item.recorded_at, last_item.id)
 

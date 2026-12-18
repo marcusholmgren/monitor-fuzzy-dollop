@@ -204,3 +204,26 @@ def test_get_readings_rejects_naive_date_filter(client):
 def test_get_readings_accepts_aware_date_filter(client, mock_conn):
     response = client.get("/api/v1/readings", params={"start_date": "2024-01-01T00:00:00+00:00"})
     assert response.status_code == 200
+
+
+def test_ingest_passes_ids_derived_from_recorded_at(client, mock_conn):
+    from monitor_fuzzy_dollop.core.uuid7 import uuid7_from_datetime
+
+    response = client.post(
+        "/api/v1/readings",
+        json=[
+            _reading(recorded_at="2018-05-14T12:00:00Z"),
+            _reading(recorded_at="2026-10-08T15:30:00.123456+00:00"),
+        ],
+    )
+    assert response.status_code == 201
+    records = mock_conn.cursor.return_value.executemany.await_args.args[1]
+    for record in records:
+        reading_id, recorded_at = record[0], record[3]
+        assert reading_id.version == 7
+        assert reading_id.int >> 80 == uuid7_from_datetime(recorded_at).int >> 80
+
+
+def test_ingest_rejects_pre_epoch_recorded_at(client):
+    response = client.post("/api/v1/readings", json=[_reading(recorded_at="1969-12-31T23:59:59Z")])
+    assert response.status_code == 422

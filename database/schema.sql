@@ -1,7 +1,7 @@
--- Clean existing tables for local resets
-DROP TABLE IF EXISTS file_ingestions;
 -- schema.sql
 
+-- Clean existing tables for local resets
+DROP TABLE IF EXISTS file_ingestions;
 DROP TABLE IF EXISTS readings;
 DROP TABLE IF EXISTS sensors;
 DROP TABLE IF EXISTS houses;
@@ -27,7 +27,11 @@ CREATE TABLE sensors (
 
 -- 3. Sensor Readings Table
 CREATE TABLE readings (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
+    -- UUIDv7 derived from recorded_at by the application, NOT from insert time,
+    -- so backfilled readings sit at their place in the time series (ADR-001).
+    -- No DEFAULT on purpose: an insert that forgets the id fails loudly instead
+    -- of silently getting an insert-time id.
+    id UUID PRIMARY KEY,
     house_id UUID NOT NULL,
     sensor_id UUID NOT NULL,
     recorded_at TIMESTAMPTZ NOT NULL,
@@ -41,14 +45,19 @@ CREATE TABLE readings (
         REFERENCES sensors(id, house_id)
         ON DELETE RESTRICT,
 
-    -- Deduplication constraint for ON CONFLICT DO NOTHING
+    -- The id's 48-bit millisecond timestamp must equal recorded_at (truncated
+    -- to milliseconds). Both functions are IMMUTABLE as used here.
+    CONSTRAINT chk_readings_id_matches_recorded_at
+        CHECK (uuid_extract_timestamp(id) = date_trunc('milliseconds', recorded_at, 'UTC')),
+
+    -- Deduplication constraint for ON CONFLICT DO NOTHING. Its index also
+    -- serves sensor-filtered keyset pages (backward scan on recorded_at), so
+    -- there is no separate (sensor_id, recorded_at, id) index (ADR-001).
     CONSTRAINT uq_sensor_reading_time UNIQUE (sensor_id, recorded_at)
 );
 
 -- 4. Keyset Pagination Indexes (DESC chronological scan)
-CREATE INDEX idx_readings_sensor_keyset
-    ON readings (sensor_id, recorded_at DESC, id DESC);
-
+-- Sensor-filtered pages use uq_sensor_reading_time (see above).
 CREATE INDEX idx_readings_house_keyset
     ON readings (house_id, recorded_at DESC, id DESC);
 

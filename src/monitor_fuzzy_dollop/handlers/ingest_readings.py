@@ -2,6 +2,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 from monitor_fuzzy_dollop.domain.commands import IngestReadingsBatchCommand
 from monitor_fuzzy_dollop.core.exceptions import UnregisteredEntityError
+from monitor_fuzzy_dollop.core.uuid7 import uuid7_from_datetime
 
 
 class IngestReadingsHandler:
@@ -40,12 +41,16 @@ class IngestReadingsHandler:
 
                 # 3. Perform batch insert
                 insert_query = """
-                    INSERT INTO readings (house_id, sensor_id, recorded_at, metric_value, metadata)
-                    VALUES (%s, %s, %s, %s, %s)
+                    INSERT INTO readings (id, house_id, sensor_id, recorded_at, metric_value, metadata)
+                    VALUES (%s, %s, %s, %s, %s, %s)
                     ON CONFLICT (sensor_id, recorded_at) DO NOTHING
                 """
+                # The id is a UUIDv7 derived from recorded_at, not insert
+                # time, so backfilled readings sit at their place in the
+                # time series (ADR-001). The schema CHECK enforces this.
                 records = [
                     (
+                        uuid7_from_datetime(item.recorded_at),
                         item.house_id,
                         item.sensor_id,
                         item.recorded_at,

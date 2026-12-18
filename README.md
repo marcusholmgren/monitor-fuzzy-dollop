@@ -33,7 +33,8 @@ startup and exits if it is unreachable.
 ## Ingestion limits
 
 All timestamps (`recorded_at`, `start_date`, `end_date`) must include a UTC offset,
-and `metric_value` must be a finite number. Requests over these limits are rejected;
+`recorded_at` must not be before 1970-01-01T00:00:00Z, and `metric_value` must be a
+finite number. Requests over these limits are rejected;
 each is configurable through an environment variable:
 
 | Setting | Default | Response when exceeded |
@@ -51,6 +52,11 @@ each is configurable through an environment variable:
 ```
 
 ## Database Initialization
+
+Reading ids are UUIDv7 values derived from each reading's `recorded_at` (see
+[ADR-001](docs/adr-001.md)), and the schema enforces this with a CHECK constraint.
+A database volume created before this change must be recreated:
+`docker compose down -v && docker compose up -d --build`.
 
 - The official PostgreSQL container runs all .sql files found in /docker-entrypoint-initdb.d/ in alphabetical order during first-time database cluster initialization.
 - Because schema.sql precedes seed.sql alphabetically, the tables, constraints, and indexes are created first, followed immediately by the initial seed records.
