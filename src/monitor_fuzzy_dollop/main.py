@@ -5,14 +5,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from monitor_fuzzy_dollop.db.pool import get_pool, lifespan_pool
-from monitor_fuzzy_dollop.core.body_limit import MaxBodySizeMiddleware
+from monitor_fuzzy_dollop.api.middleware import MaxBodySizeMiddleware
 from monitor_fuzzy_dollop.core.config import settings
 from monitor_fuzzy_dollop.core.exceptions import (
-    request_validation_exception_handler,
     UnregisteredEntityError,
     InvalidCursorError,
     InvalidZipFileError,
     FileCountExceededError,
+)
+from monitor_fuzzy_dollop.api.errors import (
+    request_validation_exception_handler,
     unregistered_entity_exception_handler,
     invalid_cursor_exception_handler,
     invalid_zip_file_exception_handler,
