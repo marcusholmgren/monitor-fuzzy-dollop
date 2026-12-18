@@ -9,8 +9,8 @@ import time
 from typing import Any, Iterator
 from uuid import UUID
 
-from src.domain.commands import ProcessUnprocessedZipFilesCommand, UpdateFileIngestionStatusCommand
-from src.domain.models import FileIngestionRecord, ProcessFilesSummary
+from monitor_fuzzy_dollop.domain.commands import ProcessUnprocessedZipFilesCommand, UpdateFileIngestionStatusCommand
+from monitor_fuzzy_dollop.domain.models import FileIngestionRecord, ProcessFilesSummary
 
 
 @contextlib.contextmanager

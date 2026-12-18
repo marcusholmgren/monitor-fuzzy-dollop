@@ -1,6 +1,6 @@
 from typing import AsyncGenerator
 import psycopg
-from src.db.pool import get_pool
+from monitor_fuzzy_dollop.db.pool import get_pool
 
 
 async def get_db_connection() -> AsyncGenerator[psycopg.AsyncConnection, None]:

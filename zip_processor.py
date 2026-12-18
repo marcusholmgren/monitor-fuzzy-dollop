@@ -4,10 +4,11 @@
 import sys
 from pathlib import Path
 
-# Allow importing src when invoked directly from root or elsewhere
-sys.path.insert(0, str(Path(__file__).parent))
+# Allow importing the package when invoked directly from a checkout without
+# installing it. Installed environments can use the `zip-processor` script.
+sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from src.zip_processor import main
+from monitor_fuzzy_dollop.zip_processor import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main())

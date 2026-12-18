@@ -1,3 +1,1 @@
-from src.main import app
-
-__all__ = ["app"]
+"""IoT sensor readings collector."""

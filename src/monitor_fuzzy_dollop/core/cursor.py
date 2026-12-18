@@ -24,6 +24,8 @@ def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
         payload = json.loads(json_bytes.decode("utf-8"))
         recorded_at = datetime.fromisoformat(payload["recorded_at"])
         reading_id = UUID(payload["id"])
+        if recorded_at.utcoffset() is None:
+            raise ValueError("cursor timestamp has no UTC offset")
         return recorded_at, reading_id
     except Exception as exc:
         raise ValueError(f"Invalid cursor format: {cursor}") from exc

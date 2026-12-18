@@ -1,7 +1,7 @@
 import psycopg
 from psycopg.types.json import Jsonb
-from src.domain.commands import IngestReadingsBatchCommand
-from src.core.exceptions import UnregisteredEntityError
+from monitor_fuzzy_dollop.domain.commands import IngestReadingsBatchCommand
+from monitor_fuzzy_dollop.core.exceptions import UnregisteredEntityError
 
 
 class IngestReadingsHandler:

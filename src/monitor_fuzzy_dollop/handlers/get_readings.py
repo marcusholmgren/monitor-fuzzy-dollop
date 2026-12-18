@@ -3,10 +3,10 @@ from typing import Any, Optional
 from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
-from src.domain.queries import GetReadingsKeysetQuery
-from src.domain.models import ReadingReadModel, PaginatedReadingsResult
-from src.core.cursor import decode_cursor, encode_cursor
-from src.core.exceptions import InvalidCursorError
+from monitor_fuzzy_dollop.domain.queries import GetReadingsKeysetQuery
+from monitor_fuzzy_dollop.domain.models import ReadingReadModel, PaginatedReadingsResult
+from monitor_fuzzy_dollop.core.cursor import decode_cursor, encode_cursor
+from monitor_fuzzy_dollop.core.exceptions import InvalidCursorError
 
 
 class GetReadingsHandler:
