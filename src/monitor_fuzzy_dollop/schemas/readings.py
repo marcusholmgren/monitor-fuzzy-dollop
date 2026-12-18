@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
 from pydantic import BaseModel
-from src.domain.models import ReadingReadModel
+from monitor_fuzzy_dollop.domain.models import ReadingReadModel
 
 
 class ReadingResponseSchema(BaseModel):

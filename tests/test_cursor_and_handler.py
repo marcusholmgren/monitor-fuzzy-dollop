@@ -1,7 +1,7 @@
 import pytest
 from datetime import datetime, timezone
 from uuid import uuid4
-from src.core.cursor import encode_cursor, decode_cursor
+from monitor_fuzzy_dollop.core.cursor import encode_cursor, decode_cursor
 
 
 def test_cursor_encoding_decoding():
@@ -19,3 +19,9 @@ def test_cursor_encoding_decoding():
 def test_decode_invalid_cursor():
     with pytest.raises(ValueError, match="Invalid cursor format"):
         decode_cursor("invalid_base64_token_12345!")
+
+
+def test_decode_cursor_rejects_naive_timestamp():
+    naive = encode_cursor(datetime(2024, 1, 1, 12, 0), uuid4())
+    with pytest.raises(ValueError, match="Invalid cursor format"):
+        decode_cursor(naive)

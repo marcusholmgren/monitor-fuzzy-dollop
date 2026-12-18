@@ -1,7 +1,7 @@
 import contextlib
 from typing import AsyncGenerator
 from psycopg_pool import AsyncConnectionPool
-from src.core.config import settings
+from monitor_fuzzy_dollop.core.config import settings
 
 pool: AsyncConnectionPool | None = None
 
@@ -9,13 +9,19 @@ pool: AsyncConnectionPool | None = None
 async def init_pool() -> AsyncConnectionPool:
     global pool
     if pool is None:
-        pool = AsyncConnectionPool(
+        new_pool = AsyncConnectionPool(
             conninfo=settings.database_url,
             min_size=settings.min_pool_size,
             max_size=settings.max_pool_size,
+            # Validate connections on checkout so stale ones (e.g. after a DB
+            # restart or failover) are replaced instead of failing a request.
+            check=AsyncConnectionPool.check_connection,
             open=False,
         )
-        await pool.open()
+        # Fail fast at startup if the database is unreachable, rather than
+        # serving traffic that can only error.
+        await new_pool.open(wait=True, timeout=settings.pool_open_timeout)
+        pool = new_pool
     return pool
 
 

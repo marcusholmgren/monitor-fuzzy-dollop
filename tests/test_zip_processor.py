@@ -6,10 +6,10 @@ from uuid import uuid4
 
 import pytest
 
-from src.domain.commands import ProcessUnprocessedZipFilesCommand, UpdateFileIngestionStatusCommand
-from src.domain.models import FileIngestionRecord
-from src.handlers.process_zip_files import ProcessUnprocessedZipFilesHandler, UpdateFileIngestionStatusHandler
-from src.zip_processor import ZipFileProcessor, get_db_connection, main, parse_args, setup_logger
+from monitor_fuzzy_dollop.domain.commands import ProcessUnprocessedZipFilesCommand, UpdateFileIngestionStatusCommand
+from monitor_fuzzy_dollop.domain.models import FileIngestionRecord
+from monitor_fuzzy_dollop.handlers.process_zip_files import ProcessUnprocessedZipFilesHandler, UpdateFileIngestionStatusHandler
+from monitor_fuzzy_dollop.zip_processor import ZipFileProcessor, get_db_connection, main, parse_args, setup_logger
 
 
 def test_parse_args_defaults():

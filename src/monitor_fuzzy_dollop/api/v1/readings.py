@@ -1,13 +1,13 @@
-from datetime import datetime
 from typing import Annotated, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
+from pydantic import AwareDatetime
 import psycopg
 
-from src.api.dependencies import get_db_connection
-from src.domain.queries import GetReadingsKeysetQuery
-from src.handlers.get_readings import GetReadingsHandler
-from src.schemas.readings import PaginatedReadingsResponse, ReadingResponseSchema
+from monitor_fuzzy_dollop.api.dependencies import get_db_connection
+from monitor_fuzzy_dollop.domain.queries import GetReadingsKeysetQuery
+from monitor_fuzzy_dollop.handlers.get_readings import GetReadingsHandler
+from monitor_fuzzy_dollop.schemas.readings import PaginatedReadingsResponse, ReadingResponseSchema
 
 router = APIRouter()
 
@@ -17,8 +17,8 @@ async def get_readings(
     conn: Annotated[psycopg.AsyncConnection, Depends(get_db_connection)],
     house_id: Optional[UUID] = Query(None),
     sensor_id: Optional[UUID] = Query(None),
-    start_date: Optional[datetime] = Query(None),
-    end_date: Optional[datetime] = Query(None),
+    start_date: Optional[AwareDatetime] = Query(None),
+    end_date: Optional[AwareDatetime] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     cursor: Optional[str] = Query(None),
 ) -> PaginatedReadingsResponse:

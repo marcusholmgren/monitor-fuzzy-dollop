@@ -12,13 +12,36 @@ Experimental API for collecting IoT readings
 2. Verify services and health check:
 ```bash
   docker compose ps
-  curl http://localhost:8000/health
+  curl http://localhost:8000/health   # liveness: process is up
+  curl http://localhost:8000/ready    # readiness: database reachable (503 if not)
 ```
+
+The app waits up to `POOL_OPEN_TIMEOUT` seconds (default 30) for the database at
+startup and exits if it is unreachable.
 
 3. Stop the stack:
 ```bash
   docker compose down
 ```
+
+## Run without Docker
+
+```bash
+  uv run monitor-fuzzy-dollop   # reads DATABASE_URL, HOST, PORT from env or .env
+```
+
+## Ingestion limits
+
+All timestamps (`recorded_at`, `start_date`, `end_date`) must include a UTC offset,
+and `metric_value` must be a finite number. Requests over these limits are rejected;
+each is configurable through an environment variable:
+
+| Setting | Default | Response when exceeded |
+|---|---|---|
+| `MAX_BATCH_SIZE` (readings per POST) | 5000 | 422 |
+| `MAX_METADATA_BYTES` (per reading, JSON) | 4096 | 422 |
+| `MAX_REQUEST_BYTES` (request body) | 10 MiB | 413 |
+| `MAX_UPLOAD_BYTES` (zip upload body, `POST /api/v1/ingest/files`) | 100 MiB | 413 |
 
 ## Test
 

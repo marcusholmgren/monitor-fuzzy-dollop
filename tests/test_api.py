@@ -4,8 +4,8 @@ from uuid import uuid4
 from datetime import datetime, timezone
 from starlette.testclient import TestClient
 
-from src.main import app
-from src.api.dependencies import get_db_connection
+from monitor_fuzzy_dollop.main import app
+from monitor_fuzzy_dollop.api.dependencies import get_db_connection
 
 
 @pytest.fixture
@@ -30,9 +30,9 @@ def mock_conn():
 
 @pytest.fixture
 def client(mock_conn):
+    # No `with` block: the lifespan would open a real pool against Postgres.
     app.dependency_overrides[get_db_connection] = lambda: mock_conn
-    with TestClient(app) as c:
-        yield c
+    yield TestClient(app)
     app.dependency_overrides.clear()
 
 
@@ -124,3 +124,83 @@ def test_get_readings_success(client, mock_conn):
     assert len(data["items"]) == 1
     assert data["items"][0]["id"] == str(reading_id)
     assert data["next_cursor"] is None
+
+
+def _reading(**overrides):
+    item = {
+        "sensor_id": str(uuid4()),
+        "house_id": str(uuid4()),
+        "recorded_at": "2024-06-20T14:10:00+00:00",
+        "metric_value": 22.5,
+    }
+    item.update(overrides)
+    return item
+
+
+def test_ingest_rejects_naive_recorded_at(client, mock_conn):
+    response = client.post("/api/v1/readings", json=[_reading(recorded_at="2024-06-20T14:10:00")])
+    assert response.status_code == 422
+    mock_conn.cursor.return_value.executemany.assert_not_called()
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity"])
+def test_ingest_rejects_non_finite_metric_value(client, value):
+    body = '[{"sensor_id": "%s", "house_id": "%s", "recorded_at": "2024-06-20T14:10:00Z", "metric_value": %s}]' % (
+        uuid4(), uuid4(), value,
+    )
+    response = client.post(
+        "/api/v1/readings", content=body, headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 422
+
+
+def test_ingest_rejects_oversized_batch(client, monkeypatch):
+    from monitor_fuzzy_dollop.core.config import settings
+
+    response = client.post(
+        "/api/v1/readings", json=[_reading() for _ in range(settings.max_batch_size + 1)]
+    )
+    assert response.status_code == 422
+
+
+def test_ingest_rejects_oversized_metadata(client):
+    from monitor_fuzzy_dollop.core.config import settings
+
+    big = {"blob": "x" * settings.max_metadata_bytes}
+    response = client.post("/api/v1/readings", json=[_reading(metadata=big)])
+    assert response.status_code == 422
+
+
+def test_ingest_rejects_oversized_body(client):
+    from monitor_fuzzy_dollop.core.config import settings
+
+    body = b"[" + b" " * settings.max_request_bytes + b"]"
+    response = client.post(
+        "/api/v1/readings", content=body, headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 413
+
+
+def test_ingest_rejects_oversized_chunked_body(client):
+    from monitor_fuzzy_dollop.core.config import settings
+
+    def chunks():
+        yield b"["
+        for _ in range(settings.max_request_bytes // 65536 + 2):
+            yield b" " * 65536
+        yield b"]"
+
+    response = client.post(
+        "/api/v1/readings", content=chunks(), headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 413
+
+
+def test_get_readings_rejects_naive_date_filter(client):
+    response = client.get("/api/v1/readings", params={"start_date": "2024-01-01T00:00:00"})
+    assert response.status_code == 422
+
+
+def test_get_readings_accepts_aware_date_filter(client, mock_conn):
+    response = client.get("/api/v1/readings", params={"start_date": "2024-01-01T00:00:00+00:00"})
+    assert response.status_code == 200

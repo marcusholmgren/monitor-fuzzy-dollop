@@ -3,7 +3,6 @@ FROM python:3.14-slim
 # Prevent Python from writing bytecode and ensure stdout/stderr are unbuffered
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH="/app/src" \
     PORT=8000 \
     HOST=0.0.0.0
 

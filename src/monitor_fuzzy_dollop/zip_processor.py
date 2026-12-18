@@ -19,8 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-from src.domain.commands import ProcessUnprocessedZipFilesCommand
-from src.handlers.process_zip_files import ProcessUnprocessedZipFilesHandler, UpdateFileIngestionStatusHandler
+from monitor_fuzzy_dollop.domain.commands import ProcessUnprocessedZipFilesCommand
+from monitor_fuzzy_dollop.handlers.process_zip_files import ProcessUnprocessedZipFilesHandler, UpdateFileIngestionStatusHandler
 
 
 def setup_logger(level: str = "INFO") -> logging.Logger:

@@ -4,11 +4,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Form, File, UploadFile, HTTPException, Response, status
 import psycopg
 
-from src.api.dependencies import get_db_connection
-from src.core.config import settings
-from src.domain.commands import IngestZipFileCommand
-from src.handlers.ingest_zip_file import IngestZipFileHandler
-from src.schemas.file_ingestion import IngestZipFileResponse
+from monitor_fuzzy_dollop.api.dependencies import get_db_connection
+from monitor_fuzzy_dollop.core.config import settings
+from monitor_fuzzy_dollop.domain.commands import IngestZipFileCommand
+from monitor_fuzzy_dollop.handlers.ingest_zip_file import IngestZipFileHandler
+from monitor_fuzzy_dollop.schemas.file_ingestion import IngestZipFileResponse
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ async def ingest_files(
     filename = file.filename or "upload.zip"
     if not (filename.endswith(".zip") or file.content_type == "application/zip"):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Uploaded file must be a zip archive.",
         )
 
@@ -35,7 +35,7 @@ async def ingest_files(
             raise ValueError("Metadata must be a JSON object")
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Invalid JSON string provided for metadata: {e}",
         ) from e
 

@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from starlette.testclient import TestClient
 
-from src.main import app
-from src.api.dependencies import get_db_connection
+from monitor_fuzzy_dollop.main import app
+from monitor_fuzzy_dollop.api.dependencies import get_db_connection
 
 
 def create_zip_bytes(files_dict: dict[str, bytes]) -> bytes:
@@ -38,14 +38,14 @@ def mock_conn():
 
 @pytest.fixture
 def client(mock_conn):
+    # No `with` block: the lifespan would open a real pool against Postgres.
     app.dependency_overrides[get_db_connection] = lambda: mock_conn
-    with TestClient(app) as c:
-        yield c
+    yield TestClient(app)
     app.dependency_overrides.clear()
 
 
 def test_ingest_zip_file_success_first_time(client, mock_conn, tmp_path, monkeypatch):
-    monkeypatch.setattr("src.api.v1.file_ingestion.settings.storage_path", tmp_path)
+    monkeypatch.setattr("monitor_fuzzy_dollop.api.v1.file_ingestion.settings.storage_path", tmp_path)
 
     device_id = str(uuid4())
     zip_bytes = create_zip_bytes({"file1.txt": b"content1", "file2.txt": b"content2"})
@@ -73,7 +73,7 @@ def test_ingest_zip_file_success_first_time(client, mock_conn, tmp_path, monkeyp
 
 
 def test_ingest_zip_file_duplicate(client, mock_conn, tmp_path, monkeypatch):
-    monkeypatch.setattr("src.api.v1.file_ingestion.settings.storage_path", tmp_path)
+    monkeypatch.setattr("monitor_fuzzy_dollop.api.v1.file_ingestion.settings.storage_path", tmp_path)
 
     device_id = str(uuid4())
     zip_bytes = create_zip_bytes({"file1.txt": b"content1"})
@@ -99,7 +99,7 @@ def test_ingest_zip_file_duplicate(client, mock_conn, tmp_path, monkeypatch):
 
 
 def test_ingest_zip_file_corrupted(client, mock_conn, tmp_path, monkeypatch):
-    monkeypatch.setattr("src.api.v1.file_ingestion.settings.storage_path", tmp_path)
+    monkeypatch.setattr("monitor_fuzzy_dollop.api.v1.file_ingestion.settings.storage_path", tmp_path)
 
     device_id = str(uuid4())
     invalid_bytes = b"not a zip file content"
@@ -119,7 +119,7 @@ def test_ingest_zip_file_corrupted(client, mock_conn, tmp_path, monkeypatch):
 
 
 def test_ingest_zip_file_zero_files(client, mock_conn, tmp_path, monkeypatch):
-    monkeypatch.setattr("src.api.v1.file_ingestion.settings.storage_path", tmp_path)
+    monkeypatch.setattr("monitor_fuzzy_dollop.api.v1.file_ingestion.settings.storage_path", tmp_path)
 
     device_id = str(uuid4())
     empty_zip_bytes = create_zip_bytes({})
@@ -139,7 +139,7 @@ def test_ingest_zip_file_zero_files(client, mock_conn, tmp_path, monkeypatch):
 
 
 def test_ingest_zip_file_exceed_max_files(client, mock_conn, tmp_path, monkeypatch):
-    monkeypatch.setattr("src.api.v1.file_ingestion.settings.storage_path", tmp_path)
+    monkeypatch.setattr("monitor_fuzzy_dollop.api.v1.file_ingestion.settings.storage_path", tmp_path)
 
     device_id = str(uuid4())
     five_files_zip = create_zip_bytes({
@@ -186,3 +186,24 @@ def test_ingest_zip_file_non_zip_extension(client, mock_conn):
     )
 
     assert response.status_code == 422
+
+
+def test_upload_route_uses_its_own_body_limit(client, monkeypatch):
+    """Zip uploads get MAX_UPLOAD_BYTES, not the JSON MAX_REQUEST_BYTES limit."""
+    from monitor_fuzzy_dollop.core.config import settings
+
+    oversized_for_json = b"x" * (settings.max_request_bytes + 1)
+    response = client.post(
+        "/api/v1/ingest/files",
+        data={"device_id": str(uuid4())},
+        files={"file": ("big.zip", oversized_for_json, "application/zip")},
+    )
+    # Passes the body limit and reaches the endpoint, which rejects it as a bad zip.
+    assert response.status_code != 413
+
+    response = client.post(
+        "/api/v1/readings",
+        content=oversized_for_json,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413

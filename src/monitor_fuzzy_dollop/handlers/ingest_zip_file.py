@@ -5,9 +5,9 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
-from src.core.exceptions import InvalidZipFileError, FileCountExceededError
-from src.domain.commands import IngestZipFileCommand
-from src.domain.models import IngestionResult
+from monitor_fuzzy_dollop.core.exceptions import InvalidZipFileError, FileCountExceededError
+from monitor_fuzzy_dollop.domain.commands import IngestZipFileCommand
+from monitor_fuzzy_dollop.domain.models import IngestionResult
 
 
 class IngestZipFileHandler:
