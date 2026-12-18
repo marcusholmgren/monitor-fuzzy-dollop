@@ -28,7 +28,7 @@ async def unregistered_entity_exception_handler(
     request: Request, exc: UnregisteredEntityError
 ) -> JSONResponse:
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "error": "UnregisteredEntityError",
             "message": "One or more (sensor_id, house_id) pairs are not registered.",
